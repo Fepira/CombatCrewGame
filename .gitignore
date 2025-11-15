@@ -1,0 +1,10 @@
+# Godot 4
+.godot/
+
+# General OS/editor junk
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Exported builds (ajusta si usas otra ruta)
+export/
