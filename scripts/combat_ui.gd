@@ -1,35 +1,257 @@
 extends Control
 
-@onready var label_player: Label = $VBox/Player
-@onready var button_fight: Button = $VBox/Fight
+@onready var name_input: LineEdit = $VBox/Setup/NameRow/NameInput
+@onready var class_select: OptionButton = $VBox/Setup/ClassRow/ClassSelect
+@onready var button_create: Button = $VBox/Setup/Create
+
+@onready var info_label: Label = $VBox/Info
+@onready var stats_f: Label = $VBox/Stats/Fuerza
+@onready var stats_i: Label = $VBox/Stats/Inteligencia
+@onready var stats_a: Label = $VBox/Stats/Agilidad
+@onready var stats_v: Label = $VBox/Stats/Vitalidad
+@onready var evo_container: HBoxContainer = $VBox/Evolution
+@onready var evo_select: OptionButton = $VBox/Evolution/EvoSelect
+@onready var evo_apply: Button = $VBox/Evolution/ApplyEvo
+@onready var button_fight: Button = $VBox/Actions/Fight
+@onready var button_heal: Button = $VBox/Actions/Heal
+@onready var button_retire: Button = $VBox/Actions/Retire
+@onready var button_quit: Button = $VBox/Actions/Quit
 @onready var log_view: RichTextLabel = $VBox/Log
+@onready var save_name: LineEdit = $VBox/Saves/SaveRow/SaveName
+@onready var save_btn: Button = $VBox/Saves/SaveRow/SaveBtn
+@onready var load_select: OptionButton = $VBox/Saves/LoadRow/LoadSelect
+@onready var load_btn: Button = $VBox/Saves/LoadRow/LoadBtn
+@onready var refresh_btn: Button = $VBox/Saves/LoadRow/RefreshBtn
+@onready var delete_btn: Button = $VBox/Saves/LoadRow/DeleteBtn
+@onready var saved_info: Label = $VBox/Saves/SavedInfo
 
 var jugador: Personaje
+var puede_evolucionar: bool = false
 
 func _ready():
-    jugador = Personaje.new()
-    jugador.nombre = "Felix"
-    jugador.nivel = 1
-    jugador.clase = Guerrero.new()
-    jugador.atributos = Atributos.new()
-    jugador.historial = Historial.new()
-    jugador.clase.aplicarBonificacionInicial(jugador)
-    jugador.hpMax = jugador.atributos.calcularHpMax()
-    jugador.hp = jugador.hpMax
+	# Popular clases en el selector
+	class_select.clear()
+	class_select.add_item("Guerrero")
+	class_select.add_item("Mago")
+	class_select.add_item("Clerigo")
+	class_select.add_item("Luchador")
 
-    _update_player()
-    button_fight.pressed.connect(Callable(self, "_on_fight"))
+	# Conexiones de botones
+	button_create.pressed.connect(Callable(self, "_on_create"))
+	button_fight.pressed.connect(Callable(self, "_on_fight"))
+	button_heal.pressed.connect(Callable(self, "_on_heal"))
+	button_retire.pressed.connect(Callable(self, "_on_retire"))
+	button_quit.pressed.connect(Callable(self, "_on_quit"))
+	evo_apply.pressed.connect(Callable(self, "_on_apply_evo"))
+	save_btn.pressed.connect(Callable(self, "_on_save"))
+	load_btn.pressed.connect(Callable(self, "_on_load"))
+	refresh_btn.pressed.connect(Callable(self, "_on_refresh"))
+	delete_btn.pressed.connect(Callable(self, "_on_delete"))
 
-func _update_player() -> void:
-    label_player.text = "%s (Lvl %d) HP:%d/%d" % [jugador.nombre, jugador.nivel, jugador.hp, jugador.hpMax]
+	# Deshabilitar acciones hasta crear personaje
+	_set_actions_enabled(false)
+	info_label.text = "Sin personaje"
+	evo_container.visible = false
+	evo_select.clear()
+	evo_select.add_item("Luz")
+	evo_select.add_item("Oscuridad")
+	_refresh_saves()
+
+func _set_actions_enabled(enabled: bool) -> void:
+	button_fight.disabled = not enabled
+	button_heal.disabled = not enabled
+	button_retire.disabled = not enabled
+
+func _on_create() -> void:
+	var nombre: String = name_input.text.strip_edges()
+	if nombre == "":
+		nombre = "Jugador"
+	jugador = Personaje.new()
+	jugador.nombre = nombre
+	jugador.nivel = 1
+	jugador.dinero = 100
+	jugador.atributos = Atributos.new()
+	jugador.historial = Historial.new()
+	# Clase desde selector
+	var _idx: int = class_select.get_selected_id()
+	var clase_name: String = class_select.get_item_text(class_select.get_selected())
+	match clase_name:
+		"Guerrero":
+			jugador.clase = Guerrero.new()
+		"Mago":
+			jugador.clase = Mago.new()
+		"Clerigo":
+			jugador.clase = Clerigo.new()
+		"Luchador":
+			jugador.clase = Luchador.new()
+		_:
+			jugador.clase = Guerrero.new()
+	(jugador.clase as ClasePersonaje).aplicarBonificacionInicial(jugador)
+	jugador.hpMax = jugador.atributos.calcularHpMax()
+	jugador.hp = jugador.hpMax
+
+	_update_info()
+	_set_actions_enabled(true)
+	_append_log("Personaje creado: %s (%s | nivel %d). Dinero: %d" % [
+		jugador.nombre, (jugador.clase as ClasePersonaje).nombreClase, jugador.nivel, jugador.dinero
+	])
+
+func _update_info() -> void:
+	if jugador == null:
+		info_label.text = "Sin personaje"
+		return
+	var clase_nombre: String = (jugador.clase as ClasePersonaje).nombreClase
+	var a := jugador.atributos
+	info_label.text = "%s (%s | nivel %d | %d/%d HP) Dinero: %d | Atrib: F:%d I:%d A:%d V:%d" % [
+		jugador.nombre, clase_nombre, jugador.nivel, jugador.hp, jugador.hpMax,
+		jugador.dinero, a.fuerza, a.inteligencia, a.agilidad, a.vitalidad
+	]
+	_update_stats()
+
+func _update_stats() -> void:
+	if jugador == null:
+		stats_f.text = "Fuerza: 0"
+		stats_i.text = "Inteligencia: 0"
+		stats_a.text = "Agilidad: 0"
+		stats_v.text = "Vitalidad: 0"
+		return
+	var a := jugador.atributos
+	stats_f.text = "Fuerza: %d" % a.fuerza
+	stats_i.text = "Inteligencia: %d" % a.inteligencia
+	stats_a.text = "Agilidad: %d" % a.agilidad
+	stats_v.text = "Vitalidad: %d" % a.vitalidad
+
+func _append_log(line: String) -> void:
+	log_view.append_text(line + "\n")
+	if log_view.scroll_active:
+		log_view.scroll_to_line(log_view.get_line_count())
 
 func _on_fight() -> void:
-    print("Combatir presionado")
-    log_view.clear()
-    var result: Dictionary = Combate.new().run_combat(jugador)
-    for line in result.get("log", []):
-        log_view.append_text(line + "\n")
-    # Asegura que el RichTextLabel se desplace al final
-    if log_view.scroll_active:
-        log_view.scroll_to_line(log_view.get_line_count())
-    _update_player()
+	if jugador == null:
+		return
+	if jugador.hp <= 0:
+		_append_log("%s tiene 0 HP y no puede pelear." % jugador.nombre)
+		return
+	log_view.clear()
+	var result: Dictionary = Combate.new().run_combat(jugador)
+	for line in result.get("log", []):
+		_append_log(line)
+	_update_info()
+	puede_evolucionar = result.get("victoria", false)
+	evo_container.visible = puede_evolucionar
+	if puede_evolucionar:
+		_append_log("Puedes elegir evolución: Luz u Oscuridad.")
+
+func _on_heal() -> void:
+	if jugador == null:
+		return
+	if jugador.dinero < 20:
+		_append_log("No tienes dinero suficiente para sanar (20 pesos).")
+		return
+	# Fórmula: int(vitalidad / 4.0) + randi_range(0, int(vitalidad / 4.0))
+	var base: int = int(jugador.atributos.vitalidad / 4.0)
+	var hp_recuperado: int = base + randi_range(0, base)
+	jugador.dinero -= 20
+	jugador.hp = min(jugador.hpMax, jugador.hp + hp_recuperado)
+	jugador.registrarAccion("Sanación: +%d HP por 20 pesos." % hp_recuperado)
+	_append_log("Sanado por %d HP. Dinero restante: %d. HP: %d/%d" % [hp_recuperado, jugador.dinero, jugador.hp, jugador.hpMax])
+	_update_info()
+	puede_evolucionar = false
+	evo_container.visible = false
+
+func _on_retire() -> void:
+	if jugador == null:
+		return
+	_append_log("Resumen de carrera de %s:" % jugador.nombre)
+	var resumen: Array = jugador.historial.mostrarHistorial()
+	for e in resumen:
+		_append_log("- " + String(e))
+	_append_log("Gracias por jugar. ¡Hasta la próxima!")
+	_set_actions_enabled(false)
+	puede_evolucionar = false
+	evo_container.visible = false
+	# Guardar automáticamente el personaje retirado
+	var auto_name := "retirado_%s" % jugador.nombre
+	var suffix := 1
+	var final_name := auto_name
+	var existentes := SaveManager.list_saves()
+	while final_name in existentes:
+		suffix += 1
+		final_name = "%s_%d" % [auto_name, suffix]
+	var ok := SaveManager.save_personaje(final_name, jugador)
+	if ok:
+		_append_log("Personaje retirado guardado como '%s'." % final_name)
+		_refresh_saves()
+	else:
+		_append_log("No se pudo guardar el personaje retirado.")
+
+func _on_quit() -> void:
+	get_tree().quit()
+
+func _on_apply_evo() -> void:
+	if jugador == null:
+		return
+	if not puede_evolucionar:
+		return
+	var opcion: String = evo_select.get_item_text(evo_select.get_selected())
+	jugador.elegir_evolucion(opcion)
+	_append_log("Evolución aplicada: %s" % opcion)
+	puede_evolucionar = false
+	evo_container.visible = false
+	_update_info()
+
+func _refresh_saves() -> void:
+	load_select.clear()
+	var saves := SaveManager.list_saves()
+	for s in saves:
+		load_select.add_item(s)
+	saved_info.text = "Guardado: (sin datos)"
+
+func _on_save() -> void:
+	if jugador == null:
+		_append_log("Crea un personaje antes de guardar.")
+		return
+	var name := save_name.text.strip_edges()
+	if name == "":
+		_append_log("Ingresa un nombre de guardado.")
+		return
+	var ok := SaveManager.save_personaje(name, jugador)
+	if ok:
+		_append_log("Guardado '%s' creado." % name)
+		_refresh_saves()
+	else:
+		_append_log("Error al guardar '%s'." % name)
+
+func _on_load() -> void:
+	var idx := load_select.get_selected()
+	if idx < 0:
+		_append_log("No hay guardados seleccionados.")
+		return
+	var name := load_select.get_item_text(idx)
+	var p := SaveManager.load_personaje(name)
+	if p == null:
+		_append_log("No se pudo cargar '%s'." % name)
+		return
+	jugador = p
+	_append_log("Cargado '%s': %s nivel %d." % [name, (jugador.clase as ClasePersonaje).nombreClase, jugador.nivel])
+	_set_actions_enabled(true)
+	_update_info()
+	if jugador.historial:
+		saved_info.text = "Guardado: %s | Victorias: %d | Derrotas: %d | Acciones: %d" % [
+			name, jugador.historial.ganadas, jugador.historial.perdidas, jugador.historial.acciones.size()
+		]
+
+func _on_refresh() -> void:
+	_refresh_saves()
+
+func _on_delete() -> void:
+	var idx := load_select.get_selected()
+	if idx < 0:
+		return
+	var name := load_select.get_item_text(idx)
+	var ok := SaveManager.delete_save(name)
+	if ok:
+		_append_log("Guardado '%s' eliminado." % name)
+		_refresh_saves()
+	else:
+		_append_log("No se pudo eliminar '%s'." % name)

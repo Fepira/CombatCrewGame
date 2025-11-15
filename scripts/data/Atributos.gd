@@ -6,11 +6,20 @@ extends Resource
 @export var agilidad: int = 0
 @export var vitalidad: int = 0
 
-func calcularDaño() -> int:
-    var base := float(fuerza) / 20.0
-    var dmg := int(round(base))
-    return max(dmg, 1)
+func clamp_ranges() -> void:
+    fuerza = clamp(fuerza, 0, 100)
+    inteligencia = clamp(inteligencia, 0, 100)
+    agilidad = clamp(agilidad, 10, 100)
+    vitalidad = clamp(vitalidad, 10, 100)
 
 func calcularHpMax() -> int:
-    var hp := vitalidad * 10 + agilidad * 2
+    # HP se calcula como Vitalidad / 2 (redondeo hacia abajo)
+    var hp: int = int(floor(float(vitalidad) / 2.0))
     return max(hp, 1)
+
+func calcular_danio() -> int:
+    var base: int = fuerza
+    if inteligencia > fuerza:
+        base = inteligencia
+    var d := int(floor(float(base) / 20.0))
+    return max(d, 1)
