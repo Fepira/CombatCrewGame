@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3 uid="uid://bnqpu5jnpe2cc"]
+
+[ext_resource type="Texture2D" uid="uid://dul86axuf4bhe" path="res://fondo.jpg" id="1_6ba58"]
+
+[node name="mundo" type="Node2D"]
+z_index = -100
+
+[node name="Fondo" type="Sprite2D" parent="."]
+z_index = -100
+position = Vector2(577.00006, 323.5)
+scale = Vector2(2.87, 2.7100842)
+texture = ExtResource("1_6ba58")

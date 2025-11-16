@@ -1,0 +1,125 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat_ui.gd" id="1"]
+[ext_resource type="PackedScene" path="res://mundo.tscn" id="2"]
+
+[node name="CombatUI" type="Control"]
+script = ExtResource("1")
+
+[node name="World" parent="." instance=ExtResource("2")]
+z_index = -100
+
+[node name="VBox" type="VBoxContainer" parent="."]
+
+[node name="Setup" type="VBoxContainer" parent="VBox"]
+
+[node name="NameRow" type="HBoxContainer" parent="VBox/Setup"]
+
+[node name="NameLabel" type="Label" parent="VBox/Setup/NameRow"]
+text = "Nombre"
+
+[node name="NameInput" type="LineEdit" parent="VBox/Setup/NameRow"]
+placeholder_text = "Ingresa nombre"
+
+[node name="ClassRow" type="HBoxContainer" parent="VBox/Setup"]
+
+[node name="ClassLabel" type="Label" parent="VBox/Setup/ClassRow"]
+text = "Clase"
+
+[node name="ClassSelect" type="OptionButton" parent="VBox/Setup/ClassRow"]
+
+[node name="Create" type="Button" parent="VBox/Setup"]
+text = "Crear Personaje"
+
+[node name="Info" type="Label" parent="VBox"]
+text = "Sin personaje"
+
+[node name="Stats" type="VBoxContainer" parent="VBox"]
+
+[node name="StatsTitle" type="Label" parent="VBox/Stats"]
+text = "Atributos"
+
+[node name="Fuerza" type="Label" parent="VBox/Stats"]
+text = "Fuerza: 0"
+
+[node name="Inteligencia" type="Label" parent="VBox/Stats"]
+text = "Inteligencia: 0"
+
+[node name="Agilidad" type="Label" parent="VBox/Stats"]
+text = "Agilidad: 0"
+
+[node name="Vitalidad" type="Label" parent="VBox/Stats"]
+text = "Vitalidad: 0"
+
+[node name="Evolution" type="HBoxContainer" parent="VBox"]
+
+[node name="EvoLabel" type="Label" parent="VBox/Evolution"]
+text = "Evolución"
+
+[node name="EvoSelect" type="OptionButton" parent="VBox/Evolution"]
+
+[node name="ApplyEvo" type="Button" parent="VBox/Evolution"]
+text = "Aplicar"
+
+[node name="Saves" type="VBoxContainer" parent="VBox"]
+
+[node name="SaveRow" type="HBoxContainer" parent="VBox/Saves"]
+
+[node name="SaveLabel" type="Label" parent="VBox/Saves/SaveRow"]
+text = "Guardar como"
+
+[node name="SaveName" type="LineEdit" parent="VBox/Saves/SaveRow"]
+placeholder_text = "nombre_guardado"
+
+[node name="SaveBtn" type="Button" parent="VBox/Saves/SaveRow"]
+text = "Guardar"
+
+[node name="LoadRow" type="HBoxContainer" parent="VBox/Saves"]
+
+[node name="LoadLabel" type="Label" parent="VBox/Saves/LoadRow"]
+text = "Cargar"
+
+[node name="LoadSelect" type="OptionButton" parent="VBox/Saves/LoadRow"]
+
+[node name="LoadBtn" type="Button" parent="VBox/Saves/LoadRow"]
+text = "Cargar"
+
+[node name="RefreshBtn" type="Button" parent="VBox/Saves/LoadRow"]
+text = "Actualizar"
+
+[node name="DeleteBtn" type="Button" parent="VBox/Saves/LoadRow"]
+text = "Eliminar"
+
+[node name="SavedInfo" type="Label" parent="VBox/Saves"]
+text = "Guardado: (sin datos)"
+
+[node name="HistoryTabs" type="TabContainer" parent="VBox"]
+
+[node name="Resumen" type="VBoxContainer" parent="VBox/HistoryTabs"]
+
+[node name="FullHistoryLog" type="RichTextLabel" parent="VBox/HistoryTabs/Resumen"]
+size_flags_vertical = 3
+size_flags_horizontal = 3
+scroll_active = true
+selection_enabled = true
+custom_minimum_size = Vector2(0, 180)
+
+[node name="Actions" type="HBoxContainer" parent="VBox"]
+
+[node name="Fight" type="Button" parent="VBox/Actions"]
+text = "Combatir"
+
+[node name="Heal" type="Button" parent="VBox/Actions"]
+text = "Sanar"
+
+[node name="Retire" type="Button" parent="VBox/Actions"]
+text = "Retirar"
+
+[node name="Quit" type="Button" parent="VBox/Actions"]
+text = "Salir"
+
+[node name="Log" type="RichTextLabel" parent="VBox"]
+size_flags_vertical = 3
+size_flags_horizontal = 3
+scroll_active = true
+selection_enabled = true
