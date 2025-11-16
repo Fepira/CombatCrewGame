@@ -9,6 +9,17 @@ script = ExtResource("1")
 [node name="World" parent="." instance=ExtResource("2")]
 z_index = -100
 
+[node name="PlayerSprite" type="Sprite2D" parent="."]
+z_index = -50
+position = Vector2(433, 389)
+scale = Vector2(0.6, 0.6)
+
+[node name="EnemySprite" type="Sprite2D" parent="."]
+z_index = -50
+position = Vector2(870, 201)
+scale = Vector2(0.6, 0.6)
+
+
 [node name="VBox" type="VBoxContainer" parent="."]
 
 [node name="Setup" type="VBoxContainer" parent="VBox"]

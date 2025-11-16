@@ -25,10 +25,15 @@ extends Control
 @onready var delete_btn: Button = $VBox/Saves/LoadRow/DeleteBtn
 @onready var saved_info: Label = $VBox/Saves/SavedInfo
 @onready var history_tabs: TabContainer = $VBox/HistoryTabs
+
+@onready var player_sprite: Sprite2D = $PlayerSprite
+@onready var enemy_sprite: Sprite2D = $EnemySprite
 @onready var full_history_log: RichTextLabel = $VBox/HistoryTabs/Resumen/FullHistoryLog
+
 
 var jugador: Personaje
 var puede_evolucionar: bool = false
+var enemy_class_last: String = ""
 
 # Traduce códigos numéricos del historial a texto legible
 func _accion_a_texto(codigo) -> String:
@@ -92,6 +97,10 @@ func _set_actions_enabled(enabled: bool) -> void:
 	button_fight.disabled = not enabled
 	button_heal.disabled = not enabled
 	button_retire.disabled = not enabled
+	if player_sprite:
+		player_sprite.visible = enabled
+	if enemy_sprite:
+		enemy_sprite.visible = enabled
 
 func _on_create() -> void:
 	var nombre: String = name_input.text.strip_edges()
@@ -129,6 +138,7 @@ func _on_create() -> void:
 	_append_log("Personaje creado: %s (%s | nivel %d). Dinero: %d" % [
 		jugador.nombre, (jugador.clase as ClasePersonaje).nombreClase, jugador.nivel, jugador.dinero
 	])
+	_update_battle_sprites()
 
 func _update_info() -> void:
 	if jugador == null:
@@ -160,29 +170,6 @@ func _append_log(line: String) -> void:
 	if log_view.scroll_active:
 		log_view.scroll_to_line(log_view.get_line_count())
 
-func _on_fight() -> void:
-	if jugador == null:
-		return
-	if jugador.hp <= 0:
-		_append_log("%s tiene 0 HP y no puede pelear." % jugador.nombre)
-		return
-	log_view.clear()
-	if jugador.historial:
-		jugador.historial.agregarAccion(0)
-	var result: Dictionary = Combate.new().run_combat(jugador)
-	for line in result.get("log", []):
-		_append_log(line)
-	_update_info()
-	puede_evolucionar = result.get("victoria", false)
-	evo_container.visible = puede_evolucionar
-	if puede_evolucionar:
-		_append_log("Puedes elegir evolución: Luz u Oscuridad.")
-
-	if jugador.historial:
-		if result.get("victoria", false):
-			jugador.historial.agregarAccion(1)
-		else:
-			jugador.historial.agregarAccion(2)
 
 func _on_heal() -> void:
 	if jugador == null:
@@ -200,6 +187,8 @@ func _on_heal() -> void:
 	if jugador.historial:
 		jugador.historial.agregarAccion(3)
 	jugador.registrarAccion("Sanación: +%d HP por 20 pesos." % hp_recuperado)
+	if player_sprite:
+		player_sprite.rotation_degrees = 0
 	_append_log("Sanado por %d HP. Dinero restante: %d. HP: %d/%d" % [hp_recuperado, jugador.dinero, jugador.hp, jugador.hpMax])
 	_update_info()
 	puede_evolucionar = false
@@ -295,6 +284,7 @@ func _on_load() -> void:
 	_append_log("Cargado '%s': %s nivel %d." % [name, (jugador.clase as ClasePersonaje).nombreClase, jugador.nivel])
 	_set_actions_enabled(true)
 	_update_info()
+	_update_battle_sprites()
 	if jugador.historial:
 		saved_info.text = "Guardado: %s | Victorias: %d | Derrotas: %d | Acciones: %d" % [
 			name, jugador.historial.ganadas, jugador.historial.perdidas, jugador.historial.acciones.size()
@@ -314,3 +304,72 @@ func _on_delete() -> void:
 		_refresh_saves()
 	else:
 		_append_log("No se pudo eliminar '%s'." % name)
+func _update_battle_sprites() -> void:
+	if jugador == null:
+		return
+	var clase_nombre: String = (jugador.clase as ClasePersonaje).nombreClase
+	var map: Dictionary = {
+		"Guerrero": "res://guerrero.png",
+		"Mago": "res://mago.png",
+		"Clerigo": "res://clerigo.png",
+		"Luchador": "res://luchador.png",
+	}
+	var tex_p: String = String(map.get(clase_nombre, "res://guerrero.png"))
+	var tp: Texture2D = load(tex_p) as Texture2D
+	if player_sprite and tp:
+		player_sprite.texture = tp
+	if enemy_class_last != "":
+		_set_enemy_sprite_by_class(enemy_class_last)
+
+func _set_enemy_sprite_by_class(cls_name: String) -> void:
+	var map: Dictionary = {
+		"Guerrero": "res://guerrero.png",
+		"Mago": "res://mago.png",
+		"Clerigo": "res://clerigo.png",
+		"Luchador": "res://luchador.png",
+	}
+	var tex_e: String = String(map.get(cls_name, "res://mago.png"))
+	var te: Texture2D = load(tex_e) as Texture2D
+	if enemy_sprite and te:
+		enemy_sprite.texture = te
+
+
+func _on_fight() -> void:
+	if jugador == null:
+		return
+	if jugador.hp <= 0:
+		_append_log("%s tiene 0 HP y no puede pelear." % jugador.nombre)
+		return
+	# Reiniciar rotación de sprites al iniciar combate
+	if player_sprite:
+		player_sprite.rotation_degrees = 0
+	if enemy_sprite:
+		enemy_sprite.rotation_degrees = 0
+	log_view.clear()
+	if jugador.historial:
+		jugador.historial.agregarAccion(0)
+	var result: Dictionary = Combate.new().run_combat(jugador)
+	enemy_class_last = String(result.get("enemigo_clase", ""))
+	if enemy_class_last != "":
+		_set_enemy_sprite_by_class(enemy_class_last)
+	for line in result.get("log", []):
+		_append_log(line)
+	# Rotar al perdedor horizontalmente
+	var victoria := bool(result.get("victoria", false))
+	if victoria:
+		if enemy_sprite:
+			enemy_sprite.rotation_degrees = 90
+	else:
+		if player_sprite:
+			player_sprite.rotation_degrees = 90
+	_update_info()
+	puede_evolucionar = result.get("victoria", false)
+	evo_container.visible = puede_evolucionar
+	if puede_evolucionar:
+		_append_log("Puedes elegir evolución: Luz u Oscuridad.")
+
+	if jugador.historial:
+		if result.get("victoria", false):
+			jugador.historial.agregarAccion(1)
+		else:
+			jugador.historial.agregarAccion(2)

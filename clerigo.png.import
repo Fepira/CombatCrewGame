@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bshnmqh7bkml8"
-path="res://.godot/imported/mago.jpg-f80e1dad69505ee9a125ce8376c888af.ctex"
+uid="uid://dv2duvcux7tfo"
+path="res://.godot/imported/clerigo.png-cd757288f71ec4d7e0edc95971dbdffa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mago.jpg"
-dest_files=["res://.godot/imported/mago.jpg-f80e1dad69505ee9a125ce8376c888af.ctex"]
+source_file="res://clerigo.png"
+dest_files=["res://.godot/imported/clerigo.png-cd757288f71ec4d7e0edc95971dbdffa.ctex"]
 
 [params]
 

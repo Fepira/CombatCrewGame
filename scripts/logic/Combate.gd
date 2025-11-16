@@ -37,13 +37,13 @@ func run_combat(jugador: Personaje) -> Dictionary:
         registro.append("¡Ganas el combate! Recibes 50 pesos.")
         if jugador.historial:
             jugador.historial.registrar_victoria("Victoria contra %s (nivel %d). +50 pesos." % [enemigo.nombre, enemigo.nivel])
-        return {"log": registro, "victoria": true}
+        return {"log": registro, "victoria": true, "enemigo_clase": (enemigo.clase as ClasePersonaje).nombreClase}
     else:
         jugador.dinero -= 50
         registro.append("Pierdes el combate... Pierdes 50 pesos.")
         if jugador.historial:
             jugador.historial.registrar_derrota("Derrota contra %s (nivel %d). -50 pesos." % [enemigo.nombre, enemigo.nivel])
-        return {"log": registro, "victoria": false}
+        return {"log": registro, "victoria": false, "enemigo_clase": (enemigo.clase as ClasePersonaje).nombreClase}
 
 func _generar_enemigo(nivel_jugador: int) -> Personaje:
     var enemigo: Personaje = Personaje.new()
