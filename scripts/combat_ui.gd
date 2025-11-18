@@ -31,6 +31,10 @@ extends Control
 @onready var enemy_sprite: Sprite2D = $EnemySprite
 @onready var full_history_log: RichTextLabel = $VBox/HistoryTabs/Resumen/FullHistoryLog
 @onready var enemy_info_summary: Label = $VBox/EnemyInfoSummary
+@onready var player_actions_log: RichTextLabel = $VBox/HistoryTabs/Acciones/PlayerActionsLog
+@onready var enemy_actions_log: RichTextLabel = $VBox/HistoryTabs/Acciones/EnemyActionsLog
+@onready var player_damage_label: Label = $VBox/HistoryTabs/Acciones/PlayerDamageLabel
+@onready var enemy_damage_label: Label = $VBox/HistoryTabs/Acciones/EnemyDamageLabel
 
 # Panel de estadísticas del enemigo
 @onready var enemy_title: Label = $EnemyStats/EnemyTitle
@@ -178,6 +182,8 @@ func _on_create() -> void:
 	if button_next:
 		button_next.disabled = false
 
+
+
 func _update_info() -> void:
 	if jugador == null:
 		info_label.text = "Sin personaje"
@@ -261,6 +267,39 @@ func _append_log(line: String) -> void:
 	if log_view.scroll_active:
 		log_view.scroll_to_line(log_view.get_line_count())
 
+func _update_actions_logs(lines: Array) -> void:
+	if player_actions_log:
+		player_actions_log.clear()
+		player_actions_log.append_text("Acciones del jugador:\n")
+	if enemy_actions_log:
+		enemy_actions_log.clear()
+		enemy_actions_log.append_text("Acciones del enemigo:\n")
+	if lines == null:
+		return
+	for l in lines:
+		if not (l is String):
+			continue
+		var s := String(l)
+		if s.begins_with("- "):
+			var rest := s.substr(2)
+			var sep := " ataca a "
+			var pos := rest.find(sep)
+			var atacante: String = rest
+			if pos >= 0:
+				atacante = rest.substr(0, pos)
+			if jugador and atacante == jugador.nombre:
+				if player_actions_log:
+					player_actions_log.append_text(s + "\n")
+			else:
+				if enemy_actions_log:
+					enemy_actions_log.append_text(s + "\n")
+
+func _update_damage_totals(total_j: int, total_e: int) -> void:
+	if player_damage_label:
+		player_damage_label.text = "Daño total jugador: %d" % total_j
+	if enemy_damage_label:
+		enemy_damage_label.text = "Daño total enemigo: %d" % total_e
+
 
 func _on_heal() -> void:
 	if jugador == null:
@@ -311,6 +350,10 @@ func _on_preview_next_enemy() -> void:
 		if enemy_sprite:
 			enemy_sprite.rotation_degrees = 0
 			enemy_sprite.visible = true
+		# Al iniciar siguiente combate, devolver al jugador a vertical
+		if player_sprite:
+			player_sprite.rotation_degrees = 0
+
 		# Tras previsualizar, habilitar combate
 		if button_fight:
 			button_fight.disabled = false
@@ -472,16 +515,7 @@ func _update_battle_sprites() -> void:
 	if jugador == null:
 		return
 	var clase_nombre: String = (jugador.clase as ClasePersonaje).nombreClase
-	var map: Dictionary = {
-		"Guerrero": "res://guerrero.png",
-		"Mago": "res://mago.png",
-		"Clerigo": "res://clerigo.png",
-		"Luchador": "res://luchador.png",
-	}
-	var tex_p: String = String(map.get(clase_nombre, "res://guerrero.png"))
-	var tp: Texture2D = load(tex_p) as Texture2D
-	if player_sprite and tp:
-		player_sprite.texture = tp
+	_set_player_sprite_by_class(clase_nombre)
 	if enemy_class_last != "":
 		_set_enemy_sprite_by_class(enemy_class_last)
 
@@ -496,6 +530,18 @@ func _set_enemy_sprite_by_class(cls_name: String) -> void:
 	var te: Texture2D = load(tex_e) as Texture2D
 	if enemy_sprite and te:
 		enemy_sprite.texture = te
+
+func _set_player_sprite_by_class(cls_name: String) -> void:
+	var map: Dictionary = {
+		"Guerrero": "res://guerrero.png",
+		"Mago": "res://mago.png",
+		"Clerigo": "res://clerigo.png",
+		"Luchador": "res://luchador.png",
+	}
+	var tex_p: String = String(map.get(cls_name, "res://guerrero.png"))
+	var tp: Texture2D = load(tex_p) as Texture2D
+	if player_sprite and tp:
+		player_sprite.texture = tp
 
 
 func _on_fight() -> void:
@@ -513,42 +559,43 @@ func _on_fight() -> void:
 		player_sprite.rotation_degrees = 0
 	if enemy_sprite:
 		enemy_sprite.rotation_degrees = 0
-	_clear_enemy_stats()
-	if enemy_info_summary:
-		enemy_info_summary.text = "Enemigo: —"
+	# Mantener las estadísticas del enemigo mostradas durante el combate
+	# ya fueron establecidas en la previsualización.
 	log_view.clear()
 	if jugador.historial:
 		jugador.historial.agregarAccion(0)
 	var comb := Combate.new()
-	var result: Dictionary = comb.run_combat(jugador)
+	var result: Dictionary = comb.run_combat(jugador, proximo_enemigo)
 	# Limpiar cualquier previsualización previa tras iniciar combate
 	proximo_enemigo = null
-	enemy_class_last = String(result.get("enemigo_clase", ""))
-	if enemy_class_last != "":
-		_set_enemy_sprite_by_class(enemy_class_last)
 	for line in result.get("log", []):
 		_append_log(line)
+	_update_actions_logs(result.get("log", []))
+	_update_damage_totals(int(result.get("total_dano_jugador", 0)), int(result.get("total_dano_enemigo", 0)))
 	# Rotar al perdedor horizontalmente
 	var victoria := bool(result.get("victoria", false))
 	if victoria:
 		if enemy_sprite:
 			enemy_sprite.rotation_degrees = 90
+			# Mantener enemigo visible horizontal hasta pulsar "Siguiente combate"
+			enemy_sprite.visible = true
+		# Reafirmar que el jugador conserva su misma textura al girar/animar
+		_set_player_sprite_by_class((jugador.clase as ClasePersonaje).nombreClase)
+		# Permitir pasar al siguiente combate
+		if button_next:
+			button_next.disabled = false
 	else:
 		if player_sprite:
 			player_sprite.rotation_degrees = 90
-	# Si pierdes, no debe aparecer un nuevo enemigo: desactivar botones
-	if button_next:
-		button_next.disabled = true
-	if button_fight:
-		button_fight.disabled = true
-	_append_log("Derrota: sana o retírate. No hay próximo enemigo hasta recuperarte.")
+		# Si pierdes, no debe aparecer un nuevo enemigo: desactivar botones
+		if button_next:
+			button_next.disabled = true
+		if button_fight:
+			button_fight.disabled = true
+		_append_log("Derrota: sana o retírate. No hay próximo enemigo hasta recuperarte.")
 	# Tras terminar el combate, volver a requerir previsualización para pelear
 	if button_fight:
 		button_fight.disabled = true
-	if enemy_sprite:
-		enemy_sprite.visible = false
-	if enemy_info_summary:
-		enemy_info_summary.text = "Enemigo: —"
 	if button_next and jugador.hp > 0:
 		button_next.disabled = false
 	_update_info()

@@ -142,6 +142,30 @@ scroll_active = true
 selection_enabled = true
 custom_minimum_size = Vector2(0, 180)
 
+[node name="Acciones" type="VBoxContainer" parent="VBox/HistoryTabs"]
+
+[node name="PlayerDamageLabel" type="Label" parent="VBox/HistoryTabs/Acciones"]
+text = "Daño total jugador: 0"
+
+[node name="EnemyDamageLabel" type="Label" parent="VBox/HistoryTabs/Acciones"]
+text = "Daño total enemigo: 0"
+
+[node name="PlayerActionsLog" type="RichTextLabel" parent="VBox/HistoryTabs/Acciones"]
+size_flags_vertical = 3
+size_flags_horizontal = 3
+scroll_active = true
+selection_enabled = true
+custom_minimum_size = Vector2(0, 120)
+text = "Acciones del jugador:\n"
+
+[node name="EnemyActionsLog" type="RichTextLabel" parent="VBox/HistoryTabs/Acciones"]
+size_flags_vertical = 3
+size_flags_horizontal = 3
+scroll_active = true
+selection_enabled = true
+custom_minimum_size = Vector2(0, 120)
+text = "Acciones del enemigo:\n"
+
 [node name="Actions" type="HBoxContainer" parent="VBox"]
 
 [node name="Fight" type="Button" parent="VBox/Actions"]
