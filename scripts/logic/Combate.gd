@@ -79,3 +79,5 @@ func _evento_ataque(registro: Array, atacante: Personaje, atacado: Personaje) ->
         registro.append("- %s ataca a %s, pero falla. %s no sufre daño." % [
             at_nombre, def_nombre, def_nombre
         ])
+
+# (sin funciones de previsualización para mantener lógica original)

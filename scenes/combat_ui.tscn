@@ -20,6 +20,33 @@ position = Vector2(870, 201)
 scale = Vector2(0.6, 0.6)
 
 
+
+[node name="EnemyStats" type="Node2D" parent="."]
+position = Vector2(850, 400)
+
+[node name="EnemyTitle" type="Label" parent="EnemyStats"]
+position = Vector2(0, -60)
+
+
+
+
+[node name="EnemyFuerza" type="Label" parent="EnemyStats"]
+position = Vector2(0, -20)
+
+[node name="EnemyInteligencia" type="Label" parent="EnemyStats"]
+position = Vector2(0, 0)
+
+
+[node name="EnemyAgilidad" type="Label" parent="EnemyStats"]
+position = Vector2(0, 20)
+
+
+[node name="EnemyVitalidad" type="Label" parent="EnemyStats"]
+position = Vector2(0, 40)
+
+
+
+
 [node name="VBox" type="VBoxContainer" parent="."]
 
 [node name="Setup" type="VBoxContainer" parent="VBox"]
@@ -119,6 +146,15 @@ custom_minimum_size = Vector2(0, 180)
 
 [node name="Fight" type="Button" parent="VBox/Actions"]
 text = "Combatir"
+
+[node name="NextFight" type="Button" parent="VBox/Actions"]
+text = "Siguiente combate"
+
+[node name="NextFight" type="Button" parent="VBox/Actions"]
+text = "Siguiente combate"
+
+[node name="NextFight" type="Button" parent="VBox/Actions"]
+text = "Siguiente combate"
 
 [node name="Heal" type="Button" parent="VBox/Actions"]
 text = "Sanar"

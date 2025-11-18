@@ -13,6 +13,7 @@ extends Control
 @onready var evo_select: OptionButton = $VBox/Evolution/EvoSelect
 @onready var evo_apply: Button = $VBox/Evolution/ApplyEvo
 @onready var button_fight: Button = $VBox/Actions/Fight
+@onready var button_next: Button = $VBox/Actions/NextFight
 @onready var button_heal: Button = $VBox/Actions/Heal
 @onready var button_retire: Button = $VBox/Actions/Retire
 @onready var button_quit: Button = $VBox/Actions/Quit
@@ -29,11 +30,21 @@ extends Control
 @onready var player_sprite: Sprite2D = $PlayerSprite
 @onready var enemy_sprite: Sprite2D = $EnemySprite
 @onready var full_history_log: RichTextLabel = $VBox/HistoryTabs/Resumen/FullHistoryLog
+@onready var enemy_info_summary: Label = $VBox/EnemyInfoSummary
+
+# Panel de estadísticas del enemigo
+@onready var enemy_title: Label = $EnemyStats/EnemyTitle
+@onready var enemy_info: Label = $EnemyStats/EnemyInfo
+@onready var enemy_stats_f: Label = $EnemyStats/EnemyFuerza
+@onready var enemy_stats_i: Label = $EnemyStats/EnemyInteligencia
+@onready var enemy_stats_a: Label = $EnemyStats/EnemyAgilidad
+@onready var enemy_stats_v: Label = $EnemyStats/EnemyVitalidad
 
 
 var jugador: Personaje
 var puede_evolucionar: bool = false
 var enemy_class_last: String = ""
+var proximo_enemigo: Personaje = null
 
 # Traduce códigos numéricos del historial a texto legible
 func _accion_a_texto(codigo) -> String:
@@ -75,6 +86,9 @@ func _ready():
 	# Conexiones de botones
 	button_create.pressed.connect(Callable(self, "_on_create"))
 	button_fight.pressed.connect(Callable(self, "_on_fight"))
+	# "NextFight" puede no existir en la escena actual
+	if button_next:
+		button_next.pressed.connect(Callable(self, "_on_preview_next_enemy"))
 	button_heal.pressed.connect(Callable(self, "_on_heal"))
 	button_retire.pressed.connect(Callable(self, "_on_retire"))
 	button_quit.pressed.connect(Callable(self, "_on_quit"))
@@ -92,15 +106,24 @@ func _ready():
 	evo_select.add_item("Luz")
 	evo_select.add_item("Oscuridad")
 	_refresh_saves()
+	# Línea de resumen del enemigo por defecto
+	if enemy_info_summary:
+		enemy_info_summary.text = "Enemigo: —"
 
 func _set_actions_enabled(enabled: bool) -> void:
 	button_fight.disabled = not enabled
+	if button_next:
+		button_next.disabled = not enabled
 	button_heal.disabled = not enabled
 	button_retire.disabled = not enabled
 	if player_sprite:
 		player_sprite.visible = enabled
 	if enemy_sprite:
 		enemy_sprite.visible = enabled
+	if not enabled:
+		_clear_enemy_stats()
+		if enemy_info_summary:
+			enemy_info_summary.text = "Enemigo: —"
 
 func _on_create() -> void:
 	var nombre: String = name_input.text.strip_edges()
@@ -139,6 +162,21 @@ func _on_create() -> void:
 		jugador.nombre, (jugador.clase as ClasePersonaje).nombreClase, jugador.nivel, jugador.dinero
 	])
 	_update_battle_sprites()
+	_clear_enemy_stats()
+	if enemy_info_summary:
+		enemy_info_summary.text = "Enemigo: —"
+	# Asegurar orientación vertical al crear nuevo personaje
+	if player_sprite:
+		player_sprite.rotation_degrees = 0
+	if enemy_sprite:
+		enemy_sprite.rotation_degrees = 0
+		# No mostrar enemigo hasta previsualizar el próximo
+		enemy_sprite.visible = false
+	# Reglas de botones iniciales: no pelear hasta "Siguiente combate"
+	if button_fight:
+		button_fight.disabled = true
+	if button_next:
+		button_next.disabled = false
 
 func _update_info() -> void:
 	if jugador == null:
@@ -154,16 +192,69 @@ func _update_info() -> void:
 
 func _update_stats() -> void:
 	if jugador == null:
-		stats_f.text = "Fuerza: 0"
-		stats_i.text = "Inteligencia: 0"
-		stats_a.text = "Agilidad: 0"
-		stats_v.text = "Vitalidad: 0"
+		if stats_f:
+			stats_f.text = "Fuerza: 0"
+		if stats_i:
+			stats_i.text = "Inteligencia: 0"
+		if stats_a:
+			stats_a.text = "Agilidad: 0"
+		if stats_v:
+			stats_v.text = "Vitalidad: 0"
 		return
 	var a := jugador.atributos
-	stats_f.text = "Fuerza: %d" % a.fuerza
-	stats_i.text = "Inteligencia: %d" % a.inteligencia
-	stats_a.text = "Agilidad: %d" % a.agilidad
-	stats_v.text = "Vitalidad: %d" % a.vitalidad
+	if a == null:
+		if stats_f:
+			stats_f.text = "Fuerza: 0"
+		if stats_i:
+			stats_i.text = "Inteligencia: 0"
+		if stats_a:
+			stats_a.text = "Agilidad: 0"
+		if stats_v:
+			stats_v.text = "Vitalidad: 0"
+		return
+	if stats_f:
+		stats_f.text = "Fuerza: %d" % a.fuerza
+	if stats_i:
+		stats_i.text = "Inteligencia: %d" % a.inteligencia
+	if stats_a:	
+		stats_a.text = "Agilidad: %d" % a.agilidad
+	if stats_v:
+		stats_v.text = "Vitalidad: %d" % a.vitalidad
+
+# --- Panel de estadísticas del enemigo ---
+func _update_enemy_stats(e: Personaje) -> void:
+	if e == null:
+		_clear_enemy_stats()
+		return
+	var c: String = (e.clase as ClasePersonaje).nombreClase
+	if enemy_title:
+		enemy_title.text = "Enemigo"
+	if enemy_info:
+		enemy_info.text = "%s (%s | Nivel %d) HP: %d/%d" % [
+			e.nombre, c, e.nivel, e.hp, e.hpMax
+		]
+	if enemy_stats_f:
+		enemy_stats_f.text = "Fuerza: %d" % e.atributos.fuerza
+	if enemy_stats_i:
+		enemy_stats_i.text = "Inteligencia: %d" % e.atributos.inteligencia
+	if enemy_stats_a:
+		enemy_stats_a.text = "Agilidad: %d" % e.atributos.agilidad
+	if enemy_stats_v:
+		enemy_stats_v.text = "Vitalidad: %d" % e.atributos.vitalidad
+
+func _clear_enemy_stats() -> void:
+	if enemy_title:
+		enemy_title.text = "Enemigo"
+	if enemy_info:
+		enemy_info.text = "—"
+	if enemy_stats_f:
+		enemy_stats_f.text = "Fuerza: 0"
+	if enemy_stats_i:
+		enemy_stats_i.text = "Inteligencia: 0"
+	if enemy_stats_a:
+		enemy_stats_a.text = "Agilidad: 0"
+	if enemy_stats_v:
+		enemy_stats_v.text = "Vitalidad: 0"
 
 func _append_log(line: String) -> void:
 	log_view.append_text(line + "\n")
@@ -193,6 +284,67 @@ func _on_heal() -> void:
 	_update_info()
 	puede_evolucionar = false
 	evo_container.visible = false
+	# Tras sanar, no mostrar enemigo hasta próxima previsualización
+	if enemy_sprite:
+		enemy_sprite.visible = false
+	if enemy_info_summary:
+		enemy_info_summary.text = "Enemigo: —"
+	# Reglas de botones: siempre requerir previsualización
+	if button_fight:
+		button_fight.disabled = true
+	if button_next:
+		button_next.disabled = jugador.hp <= 0
+		
+func _on_preview_next_enemy() -> void:
+	if jugador == null:
+		return
+	if jugador.hp <= 0:
+		_append_log("%s tiene 0 HP y no puede previsualizar combate." % jugador.nombre)
+		return
+	# Generar enemigo localmente (sin depender de Combate.gd)
+	proximo_enemigo = _generar_enemigo_local(jugador.nivel)
+	if proximo_enemigo:
+		var clase_nombre: String = (proximo_enemigo.clase as ClasePersonaje).nombreClase
+		enemy_class_last = clase_nombre
+		_set_enemy_sprite_by_class(clase_nombre)
+		# El nuevo enemigo debe mostrarse vertical y visible
+		if enemy_sprite:
+			enemy_sprite.rotation_degrees = 0
+			enemy_sprite.visible = true
+		# Tras previsualizar, habilitar combate
+		if button_fight:
+			button_fight.disabled = false
+		_update_enemy_stats(proximo_enemigo)
+		# Actualiza línea resumen bajo Info
+		var a := proximo_enemigo.atributos
+		if enemy_info_summary and a:
+			enemy_info_summary.text = "Enemigo: %s (%s | nivel %d | %d/%d HP) | Atrib: F:%d I:%d A:%d V:%d" % [
+				proximo_enemigo.nombre, clase_nombre, proximo_enemigo.nivel, proximo_enemigo.hp, proximo_enemigo.hpMax,
+				a.fuerza, a.inteligencia, a.agilidad, a.vitalidad
+			]
+		log_view.clear()
+		_append_log("Próximo enemigo: %s (%s | nivel %d | %d/%d HP)." % [
+			proximo_enemigo.nombre, clase_nombre, proximo_enemigo.nivel, proximo_enemigo.hp, proximo_enemigo.hpMax
+		])
+		_append_log("Pulsa 'Combatir' para iniciar el combate contra el enemigo presentado.")
+
+func _generar_enemigo_local(nivel_jugador: int) -> Personaje:
+	var enemigo: Personaje = Personaje.new()
+	var nivel: int = randi_range(nivel_jugador - 2, nivel_jugador + 1)
+	nivel = max(1, nivel)
+	enemigo.nivel = nivel
+	enemigo.atributos = Atributos.new()
+	enemigo.historial = Historial.new()
+	enemigo.clase = _clase_aleatoria_local()
+	enemigo.nombre = (enemigo.clase as ClasePersonaje).nombreClase
+	(enemigo.clase as ClasePersonaje).aplicarBonificacionInicial(enemigo)
+	enemigo.hpMax = enemigo.atributos.calcularHpMax()
+	enemigo.hp = enemigo.hpMax
+	return enemigo
+
+func _clase_aleatoria_local() -> ClasePersonaje:
+	var clases: Array = [Guerrero.new(), Mago.new(), Clerigo.new(), Luchador.new()]
+	return clases[randi_range(0, clases.size() - 1)]
 
 func _on_retire() -> void:
 	if jugador == null:
@@ -289,6 +441,18 @@ func _on_load() -> void:
 		saved_info.text = "Guardado: %s | Victorias: %d | Derrotas: %d | Acciones: %d" % [
 			name, jugador.historial.ganadas, jugador.historial.perdidas, jugador.historial.acciones.size()
 		]
+	# Asegurar orientación vertical tras cargar
+	if player_sprite:
+		player_sprite.rotation_degrees = 0
+	if enemy_sprite:
+		enemy_sprite.rotation_degrees = 0
+	if enemy_info_summary:
+		enemy_info_summary.text = "Enemigo: —"
+	# No se puede combatir hasta previsualizar enemigo tras cargar
+	if button_fight:
+		button_fight.disabled = true
+	if button_next:
+		button_next.disabled = false
 
 func _on_refresh() -> void:
 	_refresh_saves()
@@ -340,15 +504,25 @@ func _on_fight() -> void:
 	if jugador.hp <= 0:
 		_append_log("%s tiene 0 HP y no puede pelear." % jugador.nombre)
 		return
+	# Requerir que se haya previsualizado un enemigo previamente
+	if proximo_enemigo == null:
+		_append_log("Primero pulsa 'Siguiente combate' para presentar al enemigo.")
+		return
 	# Reiniciar rotación de sprites al iniciar combate
 	if player_sprite:
 		player_sprite.rotation_degrees = 0
 	if enemy_sprite:
 		enemy_sprite.rotation_degrees = 0
+	_clear_enemy_stats()
+	if enemy_info_summary:
+		enemy_info_summary.text = "Enemigo: —"
 	log_view.clear()
 	if jugador.historial:
 		jugador.historial.agregarAccion(0)
-	var result: Dictionary = Combate.new().run_combat(jugador)
+	var comb := Combate.new()
+	var result: Dictionary = comb.run_combat(jugador)
+	# Limpiar cualquier previsualización previa tras iniciar combate
+	proximo_enemigo = null
 	enemy_class_last = String(result.get("enemigo_clase", ""))
 	if enemy_class_last != "":
 		_set_enemy_sprite_by_class(enemy_class_last)
@@ -362,6 +536,21 @@ func _on_fight() -> void:
 	else:
 		if player_sprite:
 			player_sprite.rotation_degrees = 90
+	# Si pierdes, no debe aparecer un nuevo enemigo: desactivar botones
+	if button_next:
+		button_next.disabled = true
+	if button_fight:
+		button_fight.disabled = true
+	_append_log("Derrota: sana o retírate. No hay próximo enemigo hasta recuperarte.")
+	# Tras terminar el combate, volver a requerir previsualización para pelear
+	if button_fight:
+		button_fight.disabled = true
+	if enemy_sprite:
+		enemy_sprite.visible = false
+	if enemy_info_summary:
+		enemy_info_summary.text = "Enemigo: —"
+	if button_next and jugador.hp > 0:
+		button_next.disabled = false
 	_update_info()
 	puede_evolucionar = result.get("victoria", false)
 	evo_container.visible = puede_evolucionar
